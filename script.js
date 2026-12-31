@@ -450,7 +450,38 @@ function renderDishSummary(snapshot){
         "dishSummaryBody"
     );
 
-    const names = Object.keys(totals);
+    // コース内の料理の位置を記録
+const dishPositions = Object.create(null);
+
+Object.keys(courseData).forEach(function(course){
+
+    const dishes = courseData[course] || [];
+
+    dishes.forEach(function(name, index){
+
+        if(
+            dishPositions[name] === undefined ||
+            index < dishPositions[name]
+        ){
+            dishPositions[name] = index;
+        }
+
+    });
+
+});
+
+// 料理の提供順に並べ替える
+const names = Object.keys(totals).sort(function(a,b){
+
+    const posA = dishPositions[a] === undefined
+        ? 999 : dishPositions[a];
+
+    const posB = dishPositions[b] === undefined
+        ? 999 : dishPositions[b];
+
+    return posA - posB;
+
+});
 
     if(names.length === 0){
 
