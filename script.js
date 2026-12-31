@@ -412,108 +412,6 @@ function addCourse() {
     document.getElementById("tableNo").value = "";
 }
 
-// 料理別合計を計算・表示する
-function renderDishSummary(snapshot){
-
-    const totals = Object.create(null);
-
-    snapshot.forEach(function(doc){
-
-        const order = doc.data();
-
-        const people = Number(order.people) || 0;
-
-        const dishes = order.dishes || [];
-
-        const extraDishes = order.extraDishes || [];
-
-        const allDishes = dishes.concat(extraDishes);
-
-        allDishes.forEach(function(dish){
-
-            const name = dish.name;
-
-            if(!name) return;
-
-            if(!totals[name]){
-                totals[name] = 0;
-            }
-
-            totals[name] += people;
-
-        });
-
-    });
-
-    const head = document.getElementById(
-        "dishSummaryHead"
-    );
-
-    const body = document.getElementById(
-        "dishSummaryBody"
-    );
-    if(!head || !body) return;
-    // コース内の料理の位置を記録
-const dishPositions = Object.create(null);
-
-Object.keys(courseData).forEach(function(course){
-
-    const dishes = courseData[course] || [];
-
-    dishes.forEach(function(name, index){
-
-        if(
-            dishPositions[name] === undefined ||
-            index < dishPositions[name]
-        ){
-            dishPositions[name] = index;
-        }
-
-    });
-
-});
-
-// 料理の提供順に並べ替える
-const names = Object.keys(totals).sort(function(a,b){
-
-    const posA = dishPositions[a] === undefined
-        ? 999 : dishPositions[a];
-
-    const posB = dishPositions[b] === undefined
-        ? 999 : dishPositions[b];
-
-    return posA - posB;
-
-});
-
-    if(names.length === 0){
-
-        head.innerHTML = "";
-
-        body.innerHTML =
-            "<tr><td>注文がありません</td></tr>";
-
-        return;
-    }
-
-    let headHtml = "<tr><th>料理</th>";
-
-    let bodyHtml = "<tr><td>合計</td>";
-
-    names.forEach(function(name){
-
-        headHtml +=
-            "<th>" + escapeLOText(name) + "</th>";
-
-        bodyHtml +=
-            "<td>" + totals[name] + "</td>";
-
-    });
-
-    head.innerHTML = headHtml + "</tr>";
-
-    body.innerHTML = bodyHtml + "</tr>";
-}
 // 主要食材の合計を計算
 function renderIngredientSummary(snapshot){
 
@@ -1424,8 +1322,6 @@ firebase.auth().onAuthStateChanged(user => {
 
     renderOrders(snapshot);
 
-    // 料理別合計
-    renderDishSummary(snapshot);
 
     // 主要食材合計
     renderIngredientSummary(snapshot);
