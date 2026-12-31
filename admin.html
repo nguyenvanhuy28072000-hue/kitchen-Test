@@ -75,20 +75,59 @@ hr{
     margin:25px 0;
 
 }
-#dishList div{
-    display:flex;
-    gap:10px;
-    margin-bottom:10px;
+/* 料理・主要食材設定 */
+
+.dishCard {
+    background: #f8f8f8;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 15px;
 }
 
-#dishList input{
-    flex:1;
-    margin:0;
+.dishHeader,
+.ingredientRow {
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
 }
 
-#dishList button{
-    width:90px;
-    margin:0;
+.dishHeader input,
+.ingredientRow input {
+    flex: 1;
+    min-width: 0;
+    margin: 3px;
+    font-size: 15px;
+}
+
+.dishHeader button,
+.ingredientRow button {
+    width: 55px;
+    margin: 3px;
+    font-size: 13px;
+    background: #ffdddd;
+    color: #a00000;
+    border: none;
+    border-radius: 5px;
+}
+
+.ingredientTitle {
+    font-size: 13px;
+    color: #666;
+    margin: 10px 0;
+}
+
+.ingredientRow .ingredientName {
+    flex: 2;
+}
+
+.ingredientAdd {
+    background: #e1f0ff;
+    color: #2458A6;
+    border: none;
+    border-radius: 5px;
+    font-size: 14px;
+    margin-bottom: 0;
 }
 
 </style>
