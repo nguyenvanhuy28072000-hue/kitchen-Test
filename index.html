@@ -277,35 +277,6 @@ border-radius:3px;
     font-weight: bold;
 }
 
-/* 料理別合計のデザイン */
-
-#dishSummaryTable {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-#dishSummaryTable th {
-    background: #333;
-    color: white;
-    padding: 10px;
-    font-size: 16px;
-    white-space: nowrap;
-}
-
-#dishSummaryTable td {
-    background: #fff3cd;
-    color: #222;
-    padding: 10px;
-    font-size: 26px;
-    font-weight: bold;
-    text-align: center;
-}
-
-#dishSummaryTable td:first-child {
-    background: #eee;
-    font-size: 18px;
-}
-
 /* 主要食材合計 */
 
 #ingredientSummaryTable {
@@ -435,17 +406,6 @@ border-radius:3px;
 
 <hr>
 
-<h3>料理別合計</h3>
-
-<div style="overflow-x:auto;">
-    <table id="dishSummaryTable">
-        <thead id="dishSummaryHead"></thead>
-        <tbody id="dishSummaryBody"></tbody>
-    </table>
-</div>
-
-<hr>
-
 <h3>食材合計</h3>
 
 <div style="overflow-x:auto;">
@@ -461,6 +421,6 @@ border-radius:3px;
 </div>
 
 <script src="firebase.js"></script>
-<script src="script.js?v=6"></script>
+<script src="script.js?v=7"></script>
 </body>
 </html>
