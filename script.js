@@ -1,10 +1,11 @@
+
 let latestSnapshot = null; 
 // 時間編集中の注文ID
 let editingTimeId = null;
 
 let courseData = {};
 let courseDuration = {};
-
+let courseIngredients = {};
 // 音声通知用
 
 let audioContext = null;
@@ -31,7 +32,7 @@ function loadCourses(){
 
         courseData = {};
         courseDuration = {};
-
+        courseIngredients = {};
         const select =
         document.getElementById("courseSelect");
 
@@ -44,7 +45,9 @@ function loadCourses(){
 
             courseData[doc.id] = data.dishes;
             courseDuration[doc.id] = data.duration;
-
+            courseIngredients[doc.id] =
+    data.ingredients || {};
+    
             select.innerHTML += `
                 <option value="${doc.id}">
                     ${doc.id}
@@ -510,6 +513,132 @@ const names = Object.keys(totals).sort(function(a,b){
     head.innerHTML = headHtml + "</tr>";
 
     body.innerHTML = bodyHtml + "</tr>";
+}
+// 主要食材の合計を計算
+function renderIngredientSummary(snapshot){
+
+    const totals = Object.create(null);
+
+    snapshot.forEach(function(doc){
+
+        const order = doc.data();
+
+        const people = Number(order.people) || 0;
+
+        const course = order.course;
+
+        const dishes = order.dishes || [];
+
+        const originalDishes =
+            courseData[course] || [];
+
+        const ingredients =
+            courseIngredients[course] || {};
+
+        dishes.forEach(function(dish){
+
+            // 料理名から食材設定を探す
+            const index =
+                originalDishes.indexOf(dish.name);
+
+            if(index === -1) return;
+
+            const items =
+                ingredients[String(index)] || [];
+
+            items.forEach(function(item){
+
+                const name =
+                    String(item.name || "").trim();
+
+                const unit =
+                    String(item.unit || "").trim();
+
+                const quantity =
+                    Number(item.quantity);
+
+                if(!name || !unit ||
+                   !isFinite(quantity) ||
+                   quantity <= 0) return;
+
+                // 同じ食材・同じ単位を合算
+                const key =
+                    JSON.stringify([name,unit]);
+
+                if(!totals[key]){
+
+                    totals[key] = {
+
+                        name: name,
+                        unit: unit,
+                        quantity: 0
+
+                    };
+
+                }
+
+                totals[key].quantity +=
+                    quantity * people;
+
+            });
+
+        });
+
+    });
+
+    const head =
+        document.getElementById(
+            "ingredientSummaryHead"
+        );
+
+    const body =
+        document.getElementById(
+            "ingredientSummaryBody"
+        );
+
+    if(!head || !body) return;
+
+    const keys = Object.keys(totals);
+
+    if(keys.length === 0){
+
+        head.innerHTML = "";
+
+        body.innerHTML =
+            "<tr><td>集計対象の食材がありません</td></tr>";
+
+        return;
+
+    }
+
+    let headHtml = "<tr><th>食材</th>";
+
+    let bodyHtml = "<tr><td>合計</td>";
+
+    keys.forEach(function(key){
+
+        const item = totals[key];
+
+        const quantity =
+            Math.round(item.quantity * 1000) / 1000;
+
+        headHtml +=
+            "<th>" +
+            escapeLOText(item.name) +
+            "</th>";
+
+        bodyHtml +=
+            "<td>" +
+            quantity +
+            escapeLOText(item.unit) +
+            "</td>";
+
+    });
+
+    head.innerHTML = headHtml + "</tr>";
+
+    body.innerHTML = bodyHtml + "</tr>";
+
 }
 //⑤ 注文表示
 //画面表示担当。
@@ -1292,10 +1421,14 @@ firebase.auth().onAuthStateChanged(user => {
         .onSnapshot(snapshot=>{
 
     latestSnapshot = snapshot;
+
     renderOrders(snapshot);
 
-    // 料理別合計を更新
+    // 料理別合計
     renderDishSummary(snapshot);
+
+    // 主要食材合計
+    renderIngredientSummary(snapshot);
 
 });
         window.db.collection("completedOrders")
