@@ -452,7 +452,7 @@ function renderDishSummary(snapshot){
     const body = document.getElementById(
         "dishSummaryBody"
     );
-
+    if(!head || !body) return;
     // コース内の料理の位置を記録
 const dishPositions = Object.create(null);
 
