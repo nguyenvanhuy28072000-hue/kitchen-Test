@@ -305,6 +305,35 @@ border-radius:3px;
     background: #eee;
     font-size: 18px;
 }
+
+/* 主要食材合計 */
+
+#ingredientSummaryTable {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#ingredientSummaryTable th {
+    background: #333;
+    color: white;
+    padding: 10px;
+    font-size: 16px;
+    white-space: nowrap;
+}
+
+#ingredientSummaryTable td {
+    background: #dff7df;
+    color: #222;
+    padding: 10px;
+    font-size: 26px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#ingredientSummaryTable td:first-child {
+    background: #eee;
+    font-size: 18px;
+}
         </style>
 
 </head>
@@ -416,6 +445,22 @@ border-radius:3px;
         <thead id="dishSummaryHead"></thead>
         <tbody id="dishSummaryBody"></tbody>
     </table>
+</div>
+
+<hr>
+
+<h3>食材合計</h3>
+
+<div style="overflow-x:auto;">
+
+    <table id="ingredientSummaryTable">
+
+        <thead id="ingredientSummaryHead"></thead>
+
+        <tbody id="ingredientSummaryBody"></tbody>
+
+    </table>
+
 </div>
 </body>
 </html>
