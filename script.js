@@ -444,7 +444,7 @@ function renderIngredientSummary(snapshot){
             const items =
                 ingredients[String(index)] || [];
 
-            items.forEach(function(item){
+            items.forEach(function(item, ingredientIndex){
 
                 const name =
                     String(item.name || "").trim();
@@ -469,10 +469,20 @@ function renderIngredientSummary(snapshot){
 
                         name: name,
                         unit: unit,
-                        quantity: 0
+                        quantity: 0,
+                        dishPosition: index,
+                        ingredientPosition: ingredientIndex
 
                     };
 
+                }
+
+                // 複数の料理に使う食材は、最も早い料理の位置に表示
+                if(index < totals[key].dishPosition ||
+                   (index === totals[key].dishPosition &&
+                    ingredientIndex < totals[key].ingredientPosition)){
+                    totals[key].dishPosition = index;
+                    totals[key].ingredientPosition = ingredientIndex;
                 }
 
                 totals[key].quantity +=
@@ -496,7 +506,15 @@ function renderIngredientSummary(snapshot){
 
     if(!head || !body) return;
 
-    const keys = Object.keys(totals);
+    // 料理①から順番に、同じ料理内は食材の登録順に表示
+    const keys = Object.keys(totals).sort(function(a,b){
+        const first = totals[a];
+        const second = totals[b];
+        return first.dishPosition - second.dishPosition ||
+            first.ingredientPosition - second.ingredientPosition ||
+            first.name.localeCompare(second.name, "ja") ||
+            first.unit.localeCompare(second.unit, "ja");
+    });
 
     if(keys.length === 0){
 
