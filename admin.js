@@ -1,6 +1,5 @@
 let currentDishes = [];
 let currentIngredients = [];
-let currentDishes = [];
 firebase.auth().onAuthStateChanged(user => {
 
     if (!user) {
