@@ -1,4 +1,6 @@
-let latestSnapshot = null;
+let latestSnapshot = null; 
+// 時間編集中の注文ID
+let editingTimeId = null;
 
 let courseData = {};
 let courseDuration = {};
@@ -407,9 +409,84 @@ function addCourse() {
     document.getElementById("tableNo").value = "";
 }
 
+// 料理別合計を計算・表示する
+function renderDishSummary(snapshot){
+
+    const totals = Object.create(null);
+
+    snapshot.forEach(function(doc){
+
+        const order = doc.data();
+
+        const people = Number(order.people) || 0;
+
+        const dishes = order.dishes || [];
+
+        const extraDishes = order.extraDishes || [];
+
+        const allDishes = dishes.concat(extraDishes);
+
+        allDishes.forEach(function(dish){
+
+            const name = dish.name;
+
+            if(!name) return;
+
+            if(!totals[name]){
+                totals[name] = 0;
+            }
+
+            totals[name] += people;
+
+        });
+
+    });
+
+    const head = document.getElementById(
+        "dishSummaryHead"
+    );
+
+    const body = document.getElementById(
+        "dishSummaryBody"
+    );
+
+    const names = Object.keys(totals);
+
+    if(names.length === 0){
+
+        head.innerHTML = "";
+
+        body.innerHTML =
+            "<tr><td>注文がありません</td></tr>";
+
+        return;
+    }
+
+    let headHtml = "<tr><th>料理</th>";
+
+    let bodyHtml = "<tr><td>合計</td>";
+
+    names.forEach(function(name){
+
+        headHtml +=
+            "<th>" + escapeLOText(name) + "</th>";
+
+        bodyHtml +=
+            "<td>" + totals[name] + "</td>";
+
+    });
+
+    head.innerHTML = headHtml + "</tr>";
+
+    body.innerHTML = bodyHtml + "</tr>";
+}
 //⑤ 注文表示
 //画面表示担当。
 function renderOrders(snapshot) {
+
+  // 時間編集中は画面を再描画しない
+  if(editingTimeId !== null) return;
+
   const body = document.getElementById("courseBody");
   body.innerHTML =　"";
 
@@ -550,10 +627,26 @@ else if(remainMinutes <= 30){
         </td>
 
         <td>
-          <input type="time"
-            value="${order.time}"
-            onchange="updateField('${id}','time',this.value)">
-        </td>
+  <input type="time"
+    id="time-${id}"
+    value="${order.time}"
+    onfocus="startTimeEdit('${id}')">
+
+  <button
+    id="saveTime-${id}"
+    class="timeSaveButton"
+    style="display:none;"
+    onclick="saveTimeEdit('${id}')">
+    確定
+  </button>
+
+  <button
+    id="cancelTime-${id}"
+    style="display:none;"
+    onclick="cancelTimeEdit()">
+    取消
+  </button>
+</td>
 
         <td>
           <select onchange="updateCourse('${id}',this.value)">
@@ -561,17 +654,15 @@ else if(remainMinutes <= 30){
             </select>
         </td>
 
-        <td>
+                <td class="peopleCell">
           <input type="number"
             value="${order.people}"
-            onchange="updateField('${id}','people',this.value)"
-            style="width:50px;">
-          名
+            onchange="updateField('${id}','people',this.value)">名
         </td>
 
-        <td>
+        <td class="tableCell">
           <input type="text"
-            value="${order.table}"
+            value="${escapeLOText(order.table)}"
             onchange="updateField('${id}','table',this.value)">
         </td>
 
@@ -709,6 +800,106 @@ if(order.extraDishes){
 }
 
 //⑭ 更新処理
+// 時間編集開始
+function startTimeEdit(id){
+
+    if(editingTimeId !== null &&
+       editingTimeId !== id){
+
+        document.getElementById(
+            "time-" + id
+        ).blur();
+
+        alert("先に編集中の時間を確定してください");
+        return;
+    }
+
+    editingTimeId = id;
+
+    document.getElementById(
+        "saveTime-" + id
+    ).style.display = "inline-block";
+
+    document.getElementById(
+        "cancelTime-" + id
+    ).style.display = "inline-block";
+}
+
+
+// 時間変更を確定
+// 時間変更を確定
+function saveTimeEdit(id){
+
+    if(editingTimeId !== id) return;
+
+    const input = document.getElementById(
+        "time-" + id
+    );
+
+    const button = document.getElementById(
+        "saveTime-" + id
+    );
+
+    const cancelButton = document.getElementById(
+        "cancelTime-" + id
+    );
+
+    const time = input.value;
+
+    if(!time){
+        alert("時間を入力してください");
+        return;
+    }
+
+    // 保存中は操作できないようにする
+    button.disabled = true;
+    cancelButton.disabled = true;
+    input.disabled = true;
+
+    button.textContent = "保存中";
+
+    window.db.collection("orders")
+    .doc(id)
+    .update({
+        time: time
+    })
+    .then(function(){
+
+        editingTimeId = null;
+
+        if(latestSnapshot){
+            renderOrders(latestSnapshot);
+        }
+
+    })
+    .catch(function(error){
+
+        button.disabled = false;
+        cancelButton.disabled = false;
+        input.disabled = false;
+
+        button.textContent = "確定";
+
+        console.error(error);
+        alert("時間の変更に失敗しました");
+
+    }); 
+}
+
+ 
+// 時間編集を取り消す
+function cancelTimeEdit(){
+
+    editingTimeId = null;
+
+    if(latestSnapshot){
+        renderOrders(latestSnapshot);
+    }
+}
+
+window.startTimeEdit = startTimeEdit;
+window.saveTimeEdit = saveTimeEdit;
+window.cancelTimeEdit = cancelTimeEdit;
    function updateField(orderId, field, value) {
   const ref = window.db.collection("orders").doc(orderId);
 
@@ -1068,10 +1259,14 @@ firebase.auth().onAuthStateChanged(user => {
         window.db.collection("orders")
         .where("userId","==",user.uid)
         .onSnapshot(snapshot=>{
-            
-            latestSnapshot = snapshot;
-            renderOrders(snapshot);
-        });
+
+    latestSnapshot = snapshot;
+    renderOrders(snapshot);
+
+    // 料理別合計を更新
+    renderDishSummary(snapshot);
+
+});
         window.db.collection("completedOrders")
         .where("userId","==",user.uid)
         .onSnapshot(snapshot=>{
