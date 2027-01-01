@@ -530,8 +530,7 @@ Object.keys(courseData).forEach(course=>{
     const [h, m] = order.time.split(":");  //開始時刻分解。h=hour,m=minues
 
     const lo = new Date(); //日時作成。
-    lo.setHours(Number(h));
-    lo.setMinutes(Number(m) + courseDuration[order.course]); //コース時間加算。
+    lo.setHours(Number(h), Number(m) + Number(courseDuration[order.course]), 0, 0); //コース時間加算。
 
     let loText =
       lo.getHours().toString().padStart(2,"0") +
@@ -543,7 +542,7 @@ const now = new Date();
 //⑦ 残り時間計算
 // 残り時間計算(L.Oまで何分か。)
 const remainMinutes =
-  Math.floor((lo.getTime() - now.getTime()) / 60000);
+  Math.ceil((lo.getTime() - now.getTime()) / 60000);
 
 //⑧進捗バー計算
 //開始時刻。
@@ -594,10 +593,10 @@ let progressClass = "";
 
 //⑩ 色変更
 //L.O超過。
-if(remainMinutes < 0){
+if(now.getTime() >= lo.getTime()){
 
   loClass = "loRed";
-  loText = "L.O.過ぎ";
+  loText += "<br>L.O.過ぎ";
 
   progressClass = "progressRed";
 
