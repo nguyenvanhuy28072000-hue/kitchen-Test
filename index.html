@@ -33,33 +33,49 @@
                 font-size: 17px;
             }
 
+/* L.O.通知：コース全体を1行で表示 */
 .loNoticeBox {
     background: #fff3cd;
     border: 2px solid #e0a800;
-    border-radius: 10px;
-    padding: 15px;
-    margin: 15px 0;
+    border-radius: 8px;
+    padding: 8px;
+    margin: 0;
 }
-
+.loNoticeBox > h3 { margin: 0 0 8px; }
 .loNoticeGroup {
     background: white;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    padding: 10px;
-    margin-bottom: 12px;
+    border: 2px solid #e0a800;
+    border-radius: 6px;
+    padding: 6px;
+    margin-bottom: 8px;
 }
-
 .loNoticeGroup h3 {
-    margin: 0 0 10px;
-    color: #c0392b;
+    margin: 0 0 6px;
+    color: #8a5100;
+    font-size: 20px;
 }
-
-.loNoticeOrder {
-    padding: 8px 4px;
-    border-bottom: 1px solid #eee;
+.loNoticeGroup.loNoticePassed { border-color: #d32f2f; }
+.loNoticePassed h3 { color: #c0392b; }
+.loNoticeScroll { overflow-x: auto; }
+.loNoticeTable { width: 100%; }
+.loNoticeTable th, .loNoticeTable td {
+    padding: 5px 3px;
+    font-size: 14px;
+}
+.loNoticeTable th { white-space: nowrap; }
+.loNoticeTable .dish { cursor: default; min-width: 45px; }
+.loNoticeTable .peopleCell, .loNoticeTable .tableCell {
+    font-size: 22px;
+    white-space: nowrap;
+}
+.loNoticeTime, .loNoticeCourse, .loNoticeDeadline {
     font-weight: bold;
+    white-space: nowrap;
 }
-
+.loNoticeDeadline { background: #fff0b3; color: #8a5100; }
+.loNoticePassed .loNoticeDeadline { background: #d32f2f; color: white; }
+.loNoticeEmpty { color: #888; }
+.loNoticeExtra { display: inline-block; padding: 3px; margin: 1px; }
 .loNoticeBox button {
     background: #d9534f;
     color: white !important;
@@ -68,7 +84,17 @@
     padding: 12px;
     width: 100%;
     font-size: 16px;
+    font-weight: bold;
 }
+.soundStatus {
+    display: inline-block;
+    padding: 5px 8px;
+    color: #a00000;
+    font-weight: bold;
+    font-size: 14px;
+}
+.soundStatus.soundReady { color: #166534; }
+#loNotificationRow[hidden] { display: none; }
             button{
                 cursor:pointer;  /*要素にマウスカーソルを乗せたときに、矢印から「指さしマーク」に変化させる*/
             }
@@ -325,10 +351,8 @@ border-radius:3px;
  <button onclick="addCourse()">追加</button>
 
 
-<!-- 音声を有効にするボタン -->
-<button onclick="enableSound()">
-    🔔 音を有効にする
-</button>
+<!-- 通常の画面操作で自動的に音声を有効にする -->
+<span id="soundStatus" class="soundStatus" role="status">🔇 画面をタップして音声を有効にする</span>
 
     </div>
         <table>
@@ -421,6 +445,6 @@ border-radius:3px;
 </div>
 
 <script src="firebase.js"></script>
-<script src="script.js?v=8"></script>
+<script src="script.js?v=9"></script>
 </body>
 </html>

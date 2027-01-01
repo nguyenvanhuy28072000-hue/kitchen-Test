@@ -61,198 +61,187 @@ function loadCourses(){
 }
 
 
-// 音を有効にする
+// 画面操作で音を有効にする（確認音は鳴らさない）
+let alarmFollowup = null;
+
+function updateSoundStatus(){
+    const status = document.getElementById("soundStatus");
+    if(!status) return;
+    const supported = window.AudioContext || window.webkitAudioContext;
+    const ready = audioContext && audioContext.state === "running";
+    status.className = ready ? "soundStatus soundReady" : "soundStatus";
+    status.textContent = !supported ? "音声非対応" :
+        ready ? "🔊 音声有効" : "🔇 画面をタップして音声を有効にする";
+}
+
 function enableSound(){
-
-    const AudioCtx =
-        window.AudioContext ||
-        window.webkitAudioContext;
-
-    if(!AudioCtx){
-        alert("このブラウザは音声に対応していません");
-        return;
-    }
-
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if(!AudioCtx) return;
     try {
-
-        // 音声機能を作成
-        if(!audioContext){
+        if(!audioContext || audioContext.state === "closed"){
             audioContext = new AudioCtx();
+            audioContext.onstatechange = function(){
+                updateSoundStatus();
+                if(audioContext.state === "running") startAlarmSound();
+                else clearAlarmTimers();
+            };
         }
-
-        // Safariの音声を再開してからテスト音を鳴らす
-        audioContext.resume().then(function(){
-
-            playAlarm(1000);
-
-            // 通知が残っている場合は通知音も再開
+        if(audioContext.state === "running"){
+            updateSoundStatus();
             startAlarmSound();
-
+            return;
+        }
+        // iOS Safari: 操作イベント内で再開し、無音の短い音を開始
+        const resume = audioContext.resume();
+        const silent = audioContext.createBufferSource();
+        silent.buffer = audioContext.createBuffer(1, 1, audioContext.sampleRate);
+        silent.connect(audioContext.destination);
+        silent.start(0);
+        Promise.resolve(resume).then(function(){
+            updateSoundStatus();
+            startAlarmSound();
         }).catch(function(error){
-
-            console.error("音声再生エラー:", error);
-            alert("音声を開始できませんでした。もう一度お試しください。");
-
+            updateSoundStatus();
+            console.warn("音声を再開できませんでした", error);
         });
-
     } catch(error){
-
-        console.error("音声エラー:", error);
-        alert("音声の初期化に失敗しました。");
-
+        updateSoundStatus();
+        console.warn("音声の初期化に失敗しました", error);
     }
 }
 
-
+document.addEventListener("touchend", enableSound, true);
+document.addEventListener("click", enableSound, true);
+document.addEventListener("keydown", enableSound, true);
+updateSoundStatus();
 
 // 音を鳴らす
 function playAlarm(frequency){
-    if(!audioContext) return;
-
+    if(!audioContext || audioContext.state !== "running") return;
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
-
     oscillator.type = "sawtooth";
     oscillator.frequency.value = frequency;
-
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
-
     gain.gain.value = 0.25;
-
     oscillator.start();
     oscillator.stop(audioContext.currentTime + 0.3);
 }
 
+function clearAlarmTimers(){
+    if(soundInterval !== null) clearInterval(soundInterval);
+    if(alarmFollowup !== null) clearTimeout(alarmFollowup);
+    soundInterval = null;
+    alarmFollowup = null;
+}
 
-// 繰り返し音を鳴らす
-function startAlarmSound(){
-
-    if(!audioContext) return;
-    if(alarmSoundStopped) return;
-    if(soundInterval) return;
-    if(Object.keys(activeNotifications).length === 0) return;
-
-    let emergency = false;
-
-    Object.keys(activeNotifications).forEach(function(key){
-        if(activeNotifications[key].stage === "passed"){
-            emergency = true;
-        }
+function hasPassedLO(){
+    return Object.keys(activeNotifications).some(function(key){
+        return activeNotifications[key].stage === "passed";
     });
+}
 
-    soundInterval = setInterval(function(){
+function startAlarmSound(){
+    if(!audioContext || audioContext.state !== "running" ||
+       alarmSoundStopped || !Object.keys(activeNotifications).length ||
+       soundInterval !== null) return;
 
-        if(emergency){
+    function ring(){
+        if(alarmSoundStopped || !Object.keys(activeNotifications).length) return;
+        if(hasPassedLO()){
             playAlarm(1200);
-            setTimeout(function(){
-                playAlarm(800);
+            alarmFollowup = setTimeout(function(){
+                alarmFollowup = null;
+                if(!alarmSoundStopped && hasPassedLO()) playAlarm(800);
             }, 350);
         }else{
             playAlarm(700);
         }
-
-    }, 800);
-}
-
-
-// 音と通知を止める
-function stopLOAlarm(){
-
-    if(soundInterval){
-        clearInterval(soundInterval);
-        soundInterval = null;
     }
 
+    ring();
+    soundInterval = setInterval(ring, 800);
+}
+
+// 音と通知を止める（表示中の注文・段階だけ確認済みにする）
+function stopLOAlarm(){
+    Object.keys(activeNotifications).forEach(function(key){
+        activeNotifications[key].orderKeys.forEach(function(orderKey){
+            notifiedAlerts[orderKey] = true;
+        });
+    });
+    clearAlarmTimers();
     activeNotifications = {};
-
     alarmSoundStopped = true;
-
     renderLONotifications();
 }
 
-
-// 通知画面を表示する
+// 通知画面を表示する（コース一覧と同じ配色・料理順、閲覧専用）
 function renderLONotifications(){
-
-    const area =
-        document.getElementById("loNotificationArea");
-
+    const area = document.getElementById("loNotificationArea");
     if(!area) return;
-
-    const keys = Object.keys(activeNotifications);
-
-    if(keys.length === 0){
+    const keys = Object.keys(activeNotifications).sort(function(a,b){
+        return activeNotifications[a].loTime - activeNotifications[b].loTime;
+    });
+    const row = document.getElementById("loNotificationRow");
+    if(row) row.hidden = keys.length === 0;
+    if(!keys.length){
         area.innerHTML = "";
+        area.loHtml = "";
         return;
     }
 
-    // L.O.時間順に並べる
-    keys.sort(function(a,b){
-
-        return activeNotifications[a].loTime -
-               activeNotifications[b].loTime;
-
-    });
-
-    let html = `
-        <div class="loNoticeBox">
-
-            <h3>🔔 L.O.通知</h3>
-    `;
-
+    let html = '<div class="loNoticeBox"><h3>🔔 L.O.通知</h3>';
     keys.forEach(function(key){
-
         const notice = activeNotifications[key];
-
         const lo = new Date(notice.loTime);
-
-        const loText =
-            String(lo.getHours()).padStart(2,"0") +
-            ":" +
+        const loText = String(lo.getHours()).padStart(2,"0") + ":" +
             String(lo.getMinutes()).padStart(2,"0");
+        const passed = notice.stage === "passed";
+        const label = passed ? "L.O.過ぎ" : "L.O.10分前";
+        const dishCount = notice.orders.reduce(function(max, order){
+            return Math.max(max, (order.dishes || []).length);
+        }, 9);
 
-        const label =
-            notice.stage === "passed"
-            ? "L.O.過ぎ"
-            : "L.O.10分前";
-
-        html += `
-            <div class="loNoticeGroup">
-
-                <h3>${loText}　${label}</h3>
-        `;
+        html += '<div class="loNoticeGroup ' + (passed ? 'loNoticePassed' : '') +
+            '"><h3>' + loText + '　' + label + '</h3>' +
+            '<div class="loNoticeScroll"><table class="loNoticeTable">' +
+            '<thead><tr><th>時間</th><th>コース</th><th>人数</th><th>卓番</th><th>L.O.</th>';
+        for(let i = 0; i < dishCount; i++){
+            html += '<th>料理' + (i + 1) + '</th>';
+        }
+        html += '<th>追加料理</th></tr></thead><tbody>';
 
         notice.orders.forEach(function(order){
-
-            html += `
-                <div class="loNoticeOrder">
-                    ${escapeLOText(order.time)}
-                    ${escapeLOText(order.course)}コース　
-                    ${escapeLOText(order.people)}名　
-                    テーブル: ${escapeLOText(order.table)}
-                </div>
-            `;
-
+            html += '<tr><td class="loNoticeTime">' + escapeLOText(order.time) +
+                '</td><td class="loNoticeCourse">' + escapeLOText(order.course) +
+                '</td><td class="peopleCell">' + escapeLOText(order.people) +
+                '名</td><td class="tableCell">' + escapeLOText(order.table) +
+                '</td><td class="loNoticeDeadline">' + loText + '</td>';
+            const dishes = order.dishes || [];
+            for(let i = 0; i < dishCount; i++){
+                const dish = dishes[i];
+                html += dish ? '<td class="dish dish' + i + (dish.done ? ' done' : '') +
+                    '">' + escapeLOText(dish.name) + '</td>' :
+                    '<td class="loNoticeEmpty">—</td>';
+            }
+            html += '<td>';
+            (order.extraDishes || []).forEach(function(dish){
+                html += '<span class="loNoticeExtra extraDish' + (dish.done ? ' done' : '') +
+                    '">★' + escapeLOText(dish.name) + '</span>';
+            });
+            html += '</td></tr>';
         });
-
-        html += `
-            </div>
-        `;
-
+        html += '</tbody></table></div></div>';
     });
-
-    html += `
-            <button onclick="stopLOAlarm()">
-                🔕 音を止める
-            </button>
-
-        </div>
-    `;
-
-    area.innerHTML = html;
+    html += '<button onclick="stopLOAlarm()">🔕 音を止める</button></div>';
+    // 同じ内容ならDOMを壊さない（ボタン操作・横スクロールを維持）
+    if(area.loHtml !== html){
+        area.innerHTML = html;
+        area.loHtml = html;
+    }
 }
-
 
 // 表示用の文字を安全に処理する
 function escapeLOText(value){
@@ -266,106 +255,45 @@ function escapeLOText(value){
 }
 
 
-// L.O.通知をチェックする
+// L.O.通知をチェックする（同時刻の対象コースをまとめる）
 function checkLOAlarms(docs){
-
     const now = Date.now();
-
     const groups = {};
-
-    // 同じL.O.時間の注文をまとめる
     docs.forEach(function(doc){
-
         const order = doc.data();
-
+        if(!order.time) return;
         const parts = order.time.split(":");
-
-        const duration =
-            courseDuration[order.course];
-
-        if(!duration) return;
-
+        const duration = Number(courseDuration[order.course]);
+        if(!isFinite(duration) || duration <= 0) return;
         const start = new Date();
+        start.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+        const loTime = start.getTime() + duration * 60000;
+        if(!isFinite(loTime)) return;
 
-        start.setHours(
-            Number(parts[0]),
-            Number(parts[1]),
-            0,
-            0
-        );
-
-        const loTime =
-            start.getTime() + duration * 60000;
-
-        const key = String(loTime);
-
-        if(!groups[key]){
-            groups[key] = {
-                loTime: loTime,
-                orders: []
-            };
-        }
-
-        groups[key].orders.push(order);
-
-    });
-
-
-    // 通知する時間か確認
-    Object.keys(groups).forEach(function(key){
-
-        const group = groups[key];
-
-        let stage = "";
-
-        if(now >= group.loTime){
-
-            stage = "passed";
-
-        }else if(now >= group.loTime - 10 * 60000){
-
-            stage = "before";
-
-        }
-
+        const stage = now >= loTime ? "passed" :
+            now >= loTime - 10 * 60000 ? "before" : "";
         if(!stage) return;
-
-        const alertKey = key + "_" + stage;
-
-        // L.O.10分前の通知が残っている場合、
-        // L.O.過ぎに切り替える
-        if(stage === "passed"){
-
-            delete activeNotifications[key + "_before"];
-
+        const key = loTime + "_" + stage;
+        if(!groups[key]){
+            groups[key] = {loTime: loTime, stage: stage, orders: [], orderKeys: []};
         }
-
-        // まだ通知していない場合だけ新規通知
-        if(!notifiedAlerts[alertKey]){
-
-            notifiedAlerts[alertKey] = true;
-
-            activeNotifications[alertKey] = {
-                loTime: group.loTime,
-                stage: stage,
-                orders: group.orders
-            };
-
-            // 新しい通知なので音を再開
-            alarmSoundStopped = false;
-
-        }else if(activeNotifications[alertKey]){
-
-            // 同じL.O.時間の注文が追加された場合も一覧を更新
-            activeNotifications[alertKey].orders =
-                group.orders;
-
-        }
-
+        const group = groups[key];
+        group.orders.push(order);
+        group.orderKeys.push(JSON.stringify([doc.id, loTime, stage]));
     });
 
+    const next = {};
+    Object.keys(groups).forEach(function(key){
+        const group = groups[key];
+        if(group.orderKeys.some(function(orderKey){return !notifiedAlerts[orderKey];})){
+            next[key] = group;
+        }
+    });
+    const wasPassed = hasPassedLO();
+    activeNotifications = next;
+    alarmSoundStopped = Object.keys(next).length === 0;
+    if(alarmSoundStopped || wasPassed !== hasPassedLO()) clearAlarmTimers();
     renderLONotifications();
-
     startAlarmSound();
 }
 
@@ -838,7 +766,7 @@ if(order.extraDishes){
 
     <!-- L.O.通知エリア -->
 
-    <tr>
+    <tr id="loNotificationRow" hidden>
 
         <td colspan="20" style="padding:10px;">
 
@@ -873,6 +801,7 @@ if(order.extraDishes){
     +
 
     waitingHtml;
+    renderLONotifications();
 }
 
 //⑭ 更新処理
@@ -1339,7 +1268,7 @@ firebase.auth().onAuthStateChanged(user => {
     latestSnapshot = snapshot;
 
     renderOrders(snapshot);
-
+    checkLOAlarms(snapshot.docs);
 
     // 主要食材合計
     renderIngredientSummary(snapshot);
@@ -1356,14 +1285,8 @@ firebase.auth().onAuthStateChanged(user => {
 //㉒ 1秒ごと更新
 setInterval(() => {
 
-    const user = firebase.auth().currentUser;
-
-    if(!user) return;
-
-    window.db.collection("orders")
-    .where("userId","==",user.uid)
-    .get()
-    .then(snapshot => {
+    if(!firebase.auth().currentUser || !latestSnapshot) return;
+    const snapshot = latestSnapshot;
 
         // L.O.通知を確認
         checkLOAlarms(snapshot.docs);
@@ -1408,8 +1331,6 @@ setInterval(() => {
             }
 
         });
-
-    });
 
 },1000);
 
